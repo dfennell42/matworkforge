@@ -12,6 +12,7 @@ Changelog:
     7-6-26: Rewrote surface cleavage and symmetry checks.
     7-9-26: Fixed spin pairs not writing line breaks.
     11-2-26: Rewrote to assign inversion pairs using symmetry and to invert added layer in fix_layers.
+    11-19-26: Rewrote spin pair file writing to account for sites mapping to themselves during inversion.
 """
 #import
 import os
@@ -112,7 +113,7 @@ def get_slab(base_dir,bulk,sc_size,miller,vacuum):
     #get refined structure
     ref_struc = SpacegroupAnalyzer(struc).get_refined_structure()
     #make supercell
-    cell = ref_struc.make_supercell(sc_size,in_place=False,to_unit_cell=False)
+    cell = ref_struc.make_supercell(sc_size,in_place=False,to_unit_cell=True)
     #get reduced formula for later
     formula = cell.composition.reduced_formula
     #surface cleavage
@@ -160,37 +161,37 @@ def get_slab(base_dir,bulk,sc_size,miller,vacuum):
             #reorder sites
             sites = slab.sites
             site_list = []
-            for [i,j] in idx_pairs:
-                site_list.append(sites[i])
-                site_list.append(sites[j])
+            for pair in idx_pairs:
+                if len(pair) == 1:
+                    site_list.append(sites[pair[0]])
+                elif len(pair) == 2:
+                    for p in pair:
+                        site_list.append(sites[p])
             #create reordered cell
             reordered_cell = Structure.from_sites(site_list)
             #write spin pairs if sym
-            write_spin_pairs(base_dir, reordered_cell,formula)
+            write_spin_pairs(base_dir,idx_pairs, slab,formula)
     elif sym == False:
         print('Due to lack of symmetry, SpinPairs.txt file not created.')
     #write poscar
     write_poscar(base_dir, reordered_cell, formula, miller)
 
-def write_spin_pairs(base_dir,reordered_cell,formula):
+def write_spin_pairs(base_dir,idx_pairs,slab,formula):
     '''Writes spin pairs file given organized structure. NOTE: Only writes the indices of the pairs, does not assign spin states.'''
-    sites = reordered_cell.sites
-    #get indices of non-alkali & non-alkaline metals
-    indices = []
-    for i,s in enumerate(sites):
-        if s.specie.is_metal == True:
-            if s.specie.is_alkali == False and s.specie.is_alkaline == False:
-                indices.append(i)
-    
-    #get spin pairs
-    spin_pairs = [(indices[i], indices[i + 1]) for i in range(0, len(indices), 2)] if len(indices) % 2 == 0 else []
+    sites = slab.sites
+    spin_pairs = []
+    #loop over idx pairs
+    for pair in idx_pairs:
+        sp = [p for p in pair if sites[p].specie.is_metal and not any((sites[p].specie.is_alkali,sites[p].specie.is_alkaline))]
+        if len(sp) > 0:
+            spin_pairs.append(sp)
     
     #check spin pairs isn't empty
     if not spin_pairs:
-        print('Odd number of metals, cannot write create SpinPairs file.')
+        print('Spin pairs could not be identified. Skipping....')
         return
     #convert tuple to str
-    sp_str = [str(x).strip('()') for x in spin_pairs]
+    sp_str = [str(x).strip('[]') for x in spin_pairs]
     sp_lines = [f'{x}\n' for x in sp_str]
     #write file
     with open(f'{base_dir}/SpinPairs-{formula}.txt','w') as f:
@@ -201,7 +202,7 @@ def create_structure(bulk=None,sc_size=None,miller=None,vacuum=10):
     '''Generates surface structure based on bulk structure and user input. Bulk structure can be given as a file or as a Materials Project ID. Note: If using Materials Project, an API key MUST be provided. User input can be provided either through input prompts or using command line options.'''
     
     base_dir = os.getcwd()
-    if not any((bulk,sc_size,miller)):
+    if not all((bulk,sc_size,miller)):
         print('\nIf you would like to exit at any point, type "exit" into any input prompt.')
     #check if bulk file/ID has been given
     if bulk == None:

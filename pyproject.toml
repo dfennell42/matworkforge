@@ -1,6 +1,6 @@
 [project]
 name = "matworkforge"
-version = "1.0.2"
+version = "1.1.0"
 description = "A CLI tool for generating & modifying structures for VASP calculations."
 authors = [
     {name = "Dorothea Fennell",email = "dfennell1@bnl.gov"}

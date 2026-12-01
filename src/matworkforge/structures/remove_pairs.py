@@ -1,7 +1,15 @@
+"""
+Create vacancies based on user input
+Authors: Jennifer Bjorklund & Dorothea Fennell
+Changelog:
+    11-19-26: Modified to account for atoms that map to themselves on inversion (DF)
+"""
+#import
 import os
 import shutil
 import copy
 from ase.io import read, write
+from .list_sites import read_pairs
 
 def copy_vasp_files(source_dir, dest_dir):
     """Copies essential VASP input files from source to destination."""
@@ -17,15 +25,10 @@ def copy_vasp_files(source_dir, dest_dir):
         else:
             print(f"Warning: {file} not found in {source_dir}, skipping.")
 
-def get_pairs(atoms, element):
-    """Identifies inversion pairs for a given element."""
-    indices = [i for i, atom in enumerate(atoms) if atom.symbol == element]
-    return [(indices[i], indices[i + 1]) for i in range(0, len(indices), 2)] if len(indices) % 2 == 0 else []
-
 def get_user_selection(pairs, element_name):
     """Asks the user to select pairs for removal."""
     print(f"\nAvailable {element_name} pairs:")
-    for idx, pair in enumerate(pairs):
+    for idx, pair in pairs.items():
         print(f"{idx}: {pair}")
 
     pair_indices_to_remove = input(f"Enter the indices of {element_name} pairs to remove (comma-separated): ")
@@ -37,14 +40,18 @@ def remove_selected_pairs(atoms, pairs,removal_choice,selected_indices=None,pair
     if removal_choice =='1':
         for pair_index in selected_indices:
             if pair_index < len(pairs):
-                index1, index2 = pairs[pair_index]
-                modified_atoms[index1].symbol = "X"  # Mark atoms for removal
-                modified_atoms[index2].symbol = "X"
+                #get idx(s) from pair list
+                idxs = pairs[str(pair_index)]
+                #loop over indices
+                for idx in idxs:
+                    modified_atoms[int(idx)].symbol = "X"  # Mark atoms for removal
     elif removal_choice =='2':
         if pair_index < len(pairs):
-            index1, index2 = pairs[pair_index]
-            modified_atoms[index1].symbol = "X"  # Mark atoms for removal
-            modified_atoms[index2].symbol = "X"
+            #get idx(s) from pair list
+            idxs = pairs[str(pair_index)]
+            #loop over indices
+            for idx in idxs:
+                modified_atoms[int(idx)].symbol = "X"  # Mark atoms for removal
 
     # Remove atoms marked for deletion
     return modified_atoms[[atom.symbol != "X" for atom in modified_atoms]]
@@ -78,7 +85,7 @@ def process_removal(vasp_dir,pairs,selected_indices,removal_choice, element_name
     # Copy required VASP files
     copy_vasp_files(vasp_dir, output_dir)
 
-def process_vasp_inputs(base_directory):
+def process_vasp_inputs(base_directory,settings):
     """Processes all VASP_inputs directories recursively, applying the same modifications to each."""
     all_dirs = []
 
@@ -109,10 +116,6 @@ def process_vasp_inputs(base_directory):
         elif struc == '3':
             if i.endswith('_Added'):
                 vasp_dirs.append(i)
-                
-    # Use the first POSCAR to get the pairs and user selection
-    sample_poscar = os.path.join(vasp_dirs[0], "POSCAR")
-    atoms = read(sample_poscar)
     
     # Ask user what they want to remove
     print("\nWhat would you like to do?")
@@ -129,7 +132,7 @@ def process_vasp_inputs(base_directory):
     for i,element in enumerate(pair_files,1):
         if float(choice) == i:
             element_name = element.split('_')[0].capitalize()
-            pairs = get_pairs(atoms, element_name)
+            pairs = read_pairs(base_directory,element_name,settings)
             selected_indices = get_user_selection(pairs, element_name)
         
     #ask user if they would like to remove pairs from one structure or do separate structures

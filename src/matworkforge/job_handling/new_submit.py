@@ -7,6 +7,7 @@ Changelog:
     6-24-26: File created, comments added
     6-25-26: Command finished.
     7-21-26: Updated to pull submission script name from settings
+    11-23-26: Updated to allow for submission of convergence test dirs.
 """
 #import 
 import os
@@ -34,6 +35,13 @@ def submit_calcs(calc_type,force=False,skip_preflight=False):
         for calc in calcs:
             calc_dirs = get_dirs(base_dir,calc)
             all_dirs.extend(calc_dirs)
+    elif calc_type == 'converge':
+        all_dirs = []
+        converge_types = ['K-Point','ENCUT']
+        for root,dirs,files in os.walk(base_dir):
+            for c in converge_types:
+                if c in root and os.path.basename(root) != c:
+                    all_dirs.append(root)
     else:
         all_dirs = get_dirs(base_dir,calc_type)
     #check if calculation has been run

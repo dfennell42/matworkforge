@@ -6,6 +6,7 @@ Author: Dorothea Fennell
 Changelog:
     6-23-26: File created, comments added
     6-24-26: Command finished, added Rich for printing.
+    11-23-26: Updated to check convergence tests.
 """
 #import modules
 import os
@@ -20,8 +21,12 @@ def get_dirs(base_dir):
     calc_dirs = []
     for root, dirs, files in os.walk(base_dir):
         dir_names = ('VASP_inputs','_Added','_Removed','PDOS')
+        converge_types = ('K-Point','ENCUT')
         if root.endswith((dir_names)):
             calc_dirs.append(root)
+        elif any(c in root for c in converge_types):
+            if not root.endswith((converge_types)):
+                calc_dirs.append(root)
     return calc_dirs
 
 def check_inputs(base_dir,calc_dir):
@@ -71,11 +76,16 @@ def print_preflight():
     #get dirs
     calc_dirs = get_dirs(base_dir)
     def sort_dirs(data):
-        path_list = data.split('/')
-        for p in path_list:
-            if p.startswith('Modification_'):
-                num = p.split('_')[1]
-                return int(num)
+        if 'Modification_' in data:
+            part = data.partition('Modification_')[2]
+            num = part.split('/')[0]
+            return int(num)
+        elif 'K-Point' in data:
+            basename = os.path.basename(data).split('x')
+            return int(basename[0])
+        elif 'ENCUT' in data:
+            basename = os.path.basename(data)
+            return int(basename)
     calc_dirs.sort(key=sort_dirs)
     #get errors
     err_list = []

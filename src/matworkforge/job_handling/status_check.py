@@ -6,6 +6,7 @@ Author: Dorothea Fennell
 Changelog: 
     6-18-26: Created, comments added.
     6-22-26: Finished StatusCheck class, added command to wf. 
+    11-23-26: Updated to check status of convergence tests.
 """
 #import
 import os
@@ -60,6 +61,20 @@ class StatusCheck:
     
     def __get_calc_type(self,calc_dir):
         '''Gets calculation type.'''
+        for p in calc_dir.split('/'):
+            if p.startswith('Modification_'):
+                mod = p
+        
+        if 'mod' not in locals():
+            if 'K-Point' in calc_dir:
+                mod = 'K-Point Test'
+                basename = os.path.basename(calc_dir)
+                calc_type = f'{basename}'
+            elif 'ENCUT' in calc_dir:
+                mod = 'ENCUT Test'
+                basename = os.path.basename(calc_dir)
+                calc_type = f'{basename}'
+        
         if calc_dir.endswith('PDOS'):
             calc_type = 'PDOS'
         elif calc_dir.endswith('_Removed'):
@@ -76,10 +91,6 @@ class StatusCheck:
             calc_type = f'{species} Adsorption'
         elif calc_dir.endswith('VASP_inputs'):
             calc_type = 'Pristine'
-        
-        for p in calc_dir.split('/'):
-            if p.startswith('Modification_'):
-                mod = p
         
         return mod, calc_type
     
@@ -134,11 +145,16 @@ class StatusCheck:
         #get dirs
         calc_dirs = self.__get_calc_dirs(base_dir)
         def sort_dirs(data):
-            path_list = data.split('/')
-            for p in path_list:
-                if p.startswith('Modification_'):
-                    num = p.split('_')[1]
-                    return int(num)
+            if 'Modification_' in data:
+                part = data.partition('Modification_')[2]
+                num = part.split('/')[0]
+                return int(num)
+            elif 'K-Point' in data:
+                basename = os.path.basename(data).split('x')
+                return int(basename[0])
+            elif 'ENCUT' in data:
+                basename = os.path.basename(data)
+                return int(basename)
         calc_dirs.sort(key=sort_dirs)
         #get status
         calc_list = []

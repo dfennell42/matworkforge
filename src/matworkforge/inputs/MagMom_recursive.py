@@ -1,46 +1,24 @@
 import os
 import shutil
 import toml
+from pymatgen.io.vasp.inputs import Poscar
 # Define element-specific magnetic moments
 
-def read_poscar(filename):
-    with open(filename, 'r') as f:
-        lines = f.readlines()
-
-    # Extract element names and counts
-    elements = lines[5].split()
-    num_atoms = list(map(int, lines[6].split()))
-
-    # Map each atom index to its element
-    atom_to_element = []
-    for elem, count in zip(elements, num_atoms):
-        atom_to_element.extend([elem] * count)
-
-    return elements, num_atoms, atom_to_element
-
-def read_spin_pairs(filename, ignore_sym = False):
+def read_spin_pairs(filename):
     spin_pairs = {}
     with open(filename, 'r') as f:
-        for line in f:
-            if not line.strip().startswith('#') and len(line) >1:
-                parts = line.strip().split(',')
-                if ignore_sym == False:
-                    atom1, atom2 = int(parts[0]), int(parts[1])
-                    spin = parts[2].strip()
-                    if '#' in spin:
-                        spin_parts = spin.split('#')
-                        spin = spin_parts[0].strip()
-                    spin_pairs[(atom1, atom2)] = spin
-                elif ignore_sym == True:
-                    idx = int(parts[0])
-                    spin = parts[1].strip()
-                    if '#' in spin:
-                        spin_parts = spin.split('#')
-                        spin = spin_parts[0].strip()
-                    spin_pairs[idx] = spin
+        lines = f.readlines()
+    for line in lines:
+        if not line.strip().startswith('#') and len(line) >1:
+            parts = line.strip().split(',')
+            #make dict key tuple with idx(s)
+            key = tuple([int(p) for p in parts if p.isdigit()])
+            #get spin -- if not assigned, default is up
+            spin = parts[-1].strip() if parts[-1].strip().isalpha() else 'up'
+            spin_pairs[key] = spin
     return spin_pairs
 
-def assign_magnetic_moments(atom_to_element, spin_pairs, ignore_sym = False):
+def assign_magnetic_moments(struc, spin_pairs):
     """
     Assign magnetic moments to atoms based on spin pairs and element type.
     """
@@ -53,36 +31,28 @@ def assign_magnetic_moments(atom_to_element, spin_pairs, ignore_sym = False):
         x_split = x.split(':')
         y = x_split[1].strip('\n')
         magnetic_moments.update({f'{x_split[0]}':float(f'{y}')})
-        
-    magmom = [magnetic_moments.get(element, 0.6) for element in atom_to_element]  # Default all moments
-    if ignore_sym == False:
-        for (atom1, atom2), spin in spin_pairs.items():
-            moment1 = magnetic_moments.get(atom_to_element[atom1], 0.6)  # Atom1 moment
-            moment2 = magnetic_moments.get(atom_to_element[atom2], 0.6)  # Atom2 moment
     
-            if spin == "up":
-                magmom[atom1] = moment1
-                magmom[atom2] = moment2
-            elif spin == "down":
-                magmom[atom1] = -moment1
-                magmom[atom2] = -moment2
-    elif ignore_sym == True:
-        for idx, spin in spin_pairs.items():
-            moment = magnetic_moments.get(atom_to_element[idx],0.6)
-            if spin == 'up':
-                magmom[idx] = moment
-            elif spin == 'down':
-                magmom[idx] = -moment
+    atom_to_element = struc.labels
+    magmom = [magnetic_moments.get(element, 0.6) for element in atom_to_element]  # Default all moments
+    for key, spin in spin_pairs.items():
+        for x in key:
+            if spin.lower() == 'up':
+                pass #no need to change it since it's positive
+            elif spin.lower() == 'down':
+                magmom[x] *= -1 #set spin negative
     
     return magmom
 
-def generate_magmom_line(elements, num_atoms, magmom):
+def generate_magmom_line(poscar, magmom):
     """
     Create the `MAGMOM` line preserving the element order in POSCAR.
     """
     magmom_line = []
     index = 0
-
+    #get elements & atoms from poscar
+    elements = poscar.site_symbols
+    num_atoms = poscar.natoms
+    
     for elem, count in zip(elements, num_atoms):
         element_moments = magmom[index:index + count]
 
@@ -149,7 +119,6 @@ def process_poscar_files(settings,mod = None):
             print('Calculations are not spin polarized. MAGMOM not required.')
             return
         
-    ignore_sym = settings['ignore-symmetry']
     spin_file = settings['spin-file']
     
     #copy SpinPairs file to dir
@@ -165,14 +134,15 @@ def process_poscar_files(settings,mod = None):
         #print(f"Processing {poscar_file}...")
 
         # Read POSCAR and SpinPairs
-        elements, num_atoms, atom_to_element = read_poscar(poscar_file)
-        spin_pairs = read_spin_pairs(spin_file, ignore_sym)
+        poscar = Poscar.from_file(poscar_file)
+        struc = poscar.structure
+        spin_pairs = read_spin_pairs(spin_file)
 
         # Assign magnetic moments
-        magmom = assign_magnetic_moments(atom_to_element, spin_pairs, ignore_sym)
+        magmom = assign_magnetic_moments(struc, spin_pairs)
 
         # Generate MAGMOM line
-        magmom_line = generate_magmom_line(elements, num_atoms, magmom)
+        magmom_line = generate_magmom_line(poscar, magmom)
 
         # Write output MAGMOM line to file
         output_file = f"{poscar_file.replace('.vasp', '_MAGMOM.txt')}"

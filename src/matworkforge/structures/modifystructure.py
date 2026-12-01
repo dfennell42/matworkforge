@@ -1,3 +1,10 @@
+"""
+Modify structures based on Mods file
+Authors: Jennifer Bjorklund & Dorothea Fennell
+Changelog:
+    11-19-26: Modified to account for atoms that map to themselves on inversion (DF)
+"""
+
 from ase.io import read, write
 import os
 import copy
@@ -24,9 +31,11 @@ def modify_pairs(atoms,atom_pairs,mods_file,ignore_sym=False):
         if ignore_sym == False:
             for i, pair_index in enumerate(indices):
                 if pair_index < len(atom_pairs):
-                    index1, index2 = atom_pairs[str(pair_index)]
-                    modified_atoms[int(index1)].symbol = new_elements[i]
-                    modified_atoms[int(index2)].symbol = new_elements[i]
+                    #get idx(s) from pair dict
+                    idxs = atom_pairs[str(pair_index)] # needs to be a string because atom_pairs is a dict
+                    #loop over indices
+                    for idx in idxs:
+                        modified_atoms[int(idx)].symbol = new_elements[i]
         elif ignore_sym == True:
             for i, idx in enumerate(indices):
                 modified_atoms[idx].symbol = new_elements[i]
@@ -40,7 +49,7 @@ def modify_pairs(atoms,atom_pairs,mods_file,ignore_sym=False):
         print(f"Modified POSCAR saved in directory {directory_name} as {output_filename}.")
 
 def modify_structure(base_dir,settings,ignore_sym):
-    '''Modifies structures based of user input. '''
+    '''Modifies structures based on user input. '''
     userdir = os.path.expanduser('~/wf-user-files')
     poscar = settings['poscar-file']
     fullpath = os.path.join(userdir, poscar)
