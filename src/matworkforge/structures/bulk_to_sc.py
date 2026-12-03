@@ -13,6 +13,7 @@ Changelog:
     7-9-26: Fixed spin pairs not writing line breaks.
     11-2-26: Rewrote to assign inversion pairs using symmetry and to invert added layer in fix_layers.
     11-19-26: Rewrote spin pair file writing to account for sites mapping to themselves during inversion.
+    12-3-26: Fixed spin pair file writing to use reordered cell.
 """
 #import
 import os
@@ -170,18 +171,20 @@ def get_slab(base_dir,bulk,sc_size,miller,vacuum):
             #create reordered cell
             reordered_cell = Structure.from_sites(site_list)
             #write spin pairs if sym
-            write_spin_pairs(base_dir,idx_pairs, slab,formula)
+            write_spin_pairs(base_dir,reordered_cell,formula)
     elif sym == False:
         print('Due to lack of symmetry, SpinPairs.txt file not created.')
     #write poscar
     write_poscar(base_dir, reordered_cell, formula, miller)
 
-def write_spin_pairs(base_dir,idx_pairs,slab,formula):
+def write_spin_pairs(base_dir,slab,formula):
     '''Writes spin pairs file given organized structure. NOTE: Only writes the indices of the pairs, does not assign spin states.'''
     sites = slab.sites
     spin_pairs = []
+    #get new idx pairs 
+    reordered_pairs = identify_pairs(slab)
     #loop over idx pairs
-    for pair in idx_pairs:
+    for pair in reordered_pairs:
         sp = [p for p in pair if sites[p].specie.is_metal and not any((sites[p].specie.is_alkali,sites[p].specie.is_alkaline))]
         if len(sp) > 0:
             spin_pairs.append(sp)

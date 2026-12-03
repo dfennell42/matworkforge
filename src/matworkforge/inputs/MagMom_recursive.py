@@ -12,7 +12,7 @@ def read_spin_pairs(filename):
         if not line.strip().startswith('#') and len(line) >1:
             parts = line.strip().split(',')
             #make dict key tuple with idx(s)
-            key = tuple([int(p) for p in parts if p.isdigit()])
+            key = tuple([int(p.strip()) for p in parts if p.strip().isdigit()])
             #get spin -- if not assigned, default is up
             spin = parts[-1].strip() if parts[-1].strip().isalpha() else 'up'
             spin_pairs[key] = spin

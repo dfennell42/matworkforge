@@ -7,6 +7,7 @@ Changelog:
     6-23-26: File created, comments added
     6-24-26: Command finished, added Rich for printing.
     11-23-26: Updated to check convergence tests.
+    12-3-26: Updated to check for complete list of meta-gga functionals.
 """
 #import modules
 import os
@@ -48,6 +49,10 @@ def check_inputs(base_dir,calc_dir):
     except Exception as e:
         err_list.append({'Calc Dir':calc_name,'File':'INCAR','Error':e.args[1]})
     else:
+        #update allowed INCAR params for complete list of metagga functionals as listed on vasp.at/wiki/METAGGA
+        metagga_vals = ['TPSS','TPSS_X','TPSS_C','RTPSS','RTPSS_X','RTPSS_C','M06L','M06L_X','M06L_C','MS0','MS0_X','MS0_C','MS1','MS1_X','MS1_C','MS2','MS2_X','MS2_C','SCAN','SCAN_X','SCAN_C','RSCAN','RSCAN_X','RSCAN_C','R2SCAN','R2SCAN_X','R2SCAN_C','SREGTM1','SREGTM2','SREGTM3','TASK_X','LAK','LAK_X','LAK_C','MSPBEL','MSRPBEL','MSB86BL','RMSPBEL','RMSRPBEL','RMSB86BL','SCANL','RSCANL','R2SCANL','OFR2','SREGTM2L','MBJ','LMBJ']
+        incar.INCAR_PARAMS.update({'METAGGA':{'values':metagga_vals}})
+        #check params
         with warnings.catch_warnings(record=True) as w:
             incar.check_params()
         incar_errs = [i.message.args[0] for i in w]
